@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from config import RESULTS_DIR, ReceiverConfig, TransmitterConfig
+from config import RESULTS_DIR, ReceiverConfig
 from experiment.experiment_manager import ExperimentConfig, ExperimentManager
 from gui.controls import ActionPanel, ConfigurationPanel, StatusPanel
 from gui.experiments import ExperimentPanel
@@ -72,7 +72,7 @@ class ScanWorker(QThread):
 class ExperimentWorker(QThread):
     """Background worker that runs automated interference experiments."""
 
-    progress_ready = pyqtSignal(str, float)
+    progress_ready = pyqtSignal(str, float, str)
     result_ready = pyqtSignal(object)
     error_ready = pyqtSignal(str)
     stopped = pyqtSignal()
@@ -135,6 +135,8 @@ class MainWindow(QMainWindow):
         """Assemble the main window layout."""
 
         left_panel = QWidget()
+        left_panel.setMinimumWidth(470)
+        left_panel.setMaximumWidth(560)
         left_layout = QVBoxLayout()
         left_layout.addWidget(self.status_panel)
         left_layout.addWidget(self.config_panel)
@@ -156,7 +158,7 @@ class MainWindow(QMainWindow):
         splitter = QSplitter()
         splitter.addWidget(left_panel)
         splitter.addWidget(right_split)
-        splitter.setSizes([360, 1140])
+        splitter.setSizes([500, 1000])
 
         analyzer = QWidget()
         layout = QHBoxLayout()
@@ -277,15 +279,19 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Invalid configuration", str(exc))
             return
 
-        experiments = self._build_default_experiments(receiver_config)
-        self.experiment_worker = ExperimentWorker(experiments)
+        experiment = self.experiment_panel.to_experiment_config(receiver_config)
+        self.experiment_worker = ExperimentWorker([experiment])
         self.experiment_worker.progress_ready.connect(self.experiment_panel.update_progress)
         self.experiment_worker.result_ready.connect(self.experiment_panel.add_result)
         self.experiment_worker.error_ready.connect(self.show_error)
         self.experiment_worker.stopped.connect(self.experiments_stopped)
         self.experiment_worker.start()
-        self.experiment_panel.set_running(True)
-        self.status_panel.transmitter_state.setText("Transmitter: Experiment running")
+        self.experiment_panel.set_running(True, experiment.simulation_mode)
+        if experiment.simulation_mode:
+            self.status_panel.connection.setText("Simulation Mode")
+            self.status_panel.transmitter_state.setText("Transmitter: Simulation Mode")
+        else:
+            self.status_panel.transmitter_state.setText("Transmitter: Experiment running")
         self.append_log("Experiment sequence requested.")
 
     def stop_experiments(self) -> None:
@@ -302,52 +308,6 @@ class MainWindow(QMainWindow):
         self.experiment_panel.set_running(False)
         self.status_panel.transmitter_state.setText("Transmitter: Idle")
         self.append_log("Experiment sequence stopped.")
-
-    def _build_default_experiments(self, receiver_config: ReceiverConfig) -> list[ExperimentConfig]:
-        """Create default university-lab experiment configurations from the current receiver setup."""
-
-        center_hz = (receiver_config.start_frequency_hz + receiver_config.end_frequency_hz) / 2.0
-        transmitter_base = {
-            "uri": receiver_config.uri,
-            "center_frequency_hz": center_hz,
-            "sample_rate_hz": receiver_config.sample_rate_hz,
-            "buffer_size": 8192,
-        }
-        return [
-            ExperimentConfig(
-                name="Experiment_001_CW",
-                receiver=receiver_config,
-                transmitter=TransmitterConfig(
-                    **transmitter_base,
-                    rf_bandwidth_hz=250_000.0,
-                    output_power_db=-45.0,
-                    signal_type="cw",
-                ),
-                duration_seconds=30.0,
-            ),
-            ExperimentConfig(
-                name="Experiment_002_White_Noise",
-                receiver=receiver_config,
-                transmitter=TransmitterConfig(
-                    **transmitter_base,
-                    rf_bandwidth_hz=1_000_000.0,
-                    output_power_db=-35.0,
-                    signal_type="white_noise",
-                ),
-                duration_seconds=30.0,
-            ),
-            ExperimentConfig(
-                name="Experiment_003_Wideband_Noise",
-                receiver=receiver_config,
-                transmitter=TransmitterConfig(
-                    **transmitter_base,
-                    rf_bandwidth_hz=2_000_000.0,
-                    output_power_db=-25.0,
-                    signal_type="wideband_noise",
-                ),
-                duration_seconds=30.0,
-            ),
-        ]
 
     def _update_peak_table(self, frame: SpectrumFrame) -> None:
         """Refresh the peak table with detected signal information."""

@@ -14,7 +14,9 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QSpinBox,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -33,8 +35,13 @@ class ConfigurationPanel(QGroupBox):
         self.uri_edit = QLineEdit("ip:192.168.2.1")
         self.profile_combo = QComboBox()
         self.profile_combo.addItems(self.profile_manager.list_profiles())
-        self.load_profile_button = QPushButton("Load Profile")
-        self.save_profile_button = QPushButton("Save Profile")
+        self.profile_combo.setMinimumWidth(220)
+        self.load_profile_button = QPushButton("Load")
+        self.save_profile_button = QPushButton("Save")
+        self.load_profile_button.setMinimumWidth(104)
+        self.save_profile_button.setMinimumWidth(104)
+        self.load_profile_button.setToolTip("Load the selected receiver profile.")
+        self.save_profile_button.setToolTip("Save the current receiver settings as a new profile.")
         self.start_freq = self._mhz_spin(2400.0)
         self.end_freq = self._mhz_spin(2500.0)
         self.sample_rate = self._hz_spin(2.0e6)
@@ -54,13 +61,29 @@ class ConfigurationPanel(QGroupBox):
         self.threshold.setSuffix(" dB")
         self.threshold.setValue(-55.0)
         self.simulation = QCheckBox("Simulation")
+        self._apply_control_sizing()
 
         form = QFormLayout()
-        profile_row = QHBoxLayout()
-        profile_row.addWidget(self.profile_combo)
-        profile_row.addWidget(self.load_profile_button)
-        profile_row.addWidget(self.save_profile_button)
-        form.addRow("Profile", profile_row)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setFormAlignment(Qt.AlignmentFlag.AlignTop)
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(8)
+        form.setContentsMargins(12, 12, 12, 12)
+        profile_widget = QWidget()
+        profile_layout = QVBoxLayout()
+        profile_layout.setContentsMargins(0, 0, 0, 0)
+        profile_layout.setSpacing(6)
+        profile_buttons = QHBoxLayout()
+        profile_buttons.setContentsMargins(0, 0, 0, 0)
+        profile_buttons.setSpacing(8)
+        profile_buttons.addWidget(self.load_profile_button)
+        profile_buttons.addWidget(self.save_profile_button)
+        profile_layout.addWidget(self.profile_combo)
+        profile_layout.addLayout(profile_buttons)
+        profile_widget.setLayout(profile_layout)
+        profile_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        profile_widget.setMinimumHeight(72)
+        form.addRow("Profile", profile_widget)
         form.addRow("URI", self.uri_edit)
         form.addRow("Start", self.start_freq)
         form.addRow("End", self.end_freq)
@@ -75,6 +98,7 @@ class ConfigurationPanel(QGroupBox):
         self.setLayout(form)
         self.load_profile_button.clicked.connect(self.load_selected_profile)
         self.save_profile_button.clicked.connect(self.save_current_profile)
+        self.setMinimumWidth(430)
 
     def to_config(self) -> ReceiverConfig:
         """Return a validated ``ReceiverConfig`` from the current widget values."""
@@ -151,6 +175,30 @@ class ConfigurationPanel(QGroupBox):
         spin.setSuffix(" Hz")
         spin.setValue(value)
         return spin
+
+    def _apply_control_sizing(self) -> None:
+        """Give configuration controls stable dimensions in the narrow sidebar."""
+
+        field_widgets = (
+            self.uri_edit,
+            self.profile_combo,
+            self.start_freq,
+            self.end_freq,
+            self.sample_rate,
+            self.bandwidth,
+            self.fft_size,
+            self.gain,
+            self.step,
+            self.channel_width,
+            self.threshold,
+        )
+        for widget in field_widgets:
+            widget.setMinimumHeight(28)
+            widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+        for button in (self.load_profile_button, self.save_profile_button):
+            button.setMinimumHeight(30)
+            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
 
 class ActionPanel(QGroupBox):
