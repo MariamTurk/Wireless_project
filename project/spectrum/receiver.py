@@ -12,8 +12,10 @@ from config import ReceiverConfig
 
 try:
     import adi
-except ImportError:  # pragma: no cover - exercised only on machines without pyadi-iio
+    ADI_IMPORT_ERROR: Exception | None = None
+except Exception as exc:  # pragma: no cover - exercised only on machines without pyadi-iio/libiio
     adi = None
+    ADI_IMPORT_ERROR = exc
 
 
 @dataclass(slots=True)
@@ -50,7 +52,11 @@ class PlutoReceiver:
             return self.device_info()
 
         if adi is None:
-            raise RuntimeError("pyadi-iio is not installed. Install requirements or enable simulation mode.")
+            raise RuntimeError(
+                "pyadi-iio or the native libiio runtime could not be loaded. "
+                "Install the Analog Devices libiio/IIO runtime, use Python 3.11-3.13 if needed, "
+                "or enable simulation mode."
+            ) from ADI_IMPORT_ERROR
 
         self.sdr = adi.Pluto(uri=self.config.uri)
         self.sdr.sample_rate = int(self.config.sample_rate_hz)

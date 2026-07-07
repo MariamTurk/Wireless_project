@@ -1,0 +1,15 @@
+{
+  "uri": "ip:192.168.2.1",
+  "start_frequency_hz": 1710000000.0,
+  "end_frequency_hz": 1880000000.0,
+  "sample_rate_hz": 2000000.0,
+  "rf_bandwidth_hz": 2000000.0,
+  "fft_size": 4096,
+  "gain_db": 30.0,
+  "sweep_step_hz": 1000000.0,
+  "samples_per_buffer": 4096,
+  "channel_width_hz": 1000000.0,
+  "peak_threshold_db": -55.0,
+  "noise_margin_db": 8.0,
+  "simulation_mode": false
+}

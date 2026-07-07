@@ -20,8 +20,10 @@ from utils.logger import setup_logger
 
 try:
     import adi
-except ImportError:  # pragma: no cover - depends on host environment
+    ADI_IMPORT_ERROR: Exception | None = None
+except Exception as exc:  # pragma: no cover - depends on host environment
     adi = None
+    ADI_IMPORT_ERROR = exc
 
 
 class PlutoInterferenceTransmitter:
@@ -40,7 +42,10 @@ class PlutoInterferenceTransmitter:
 
         self.config.validate()
         if adi is None:
-            raise RuntimeError("pyadi-iio is not installed. Install requirements before transmitting.")
+            raise RuntimeError(
+                "pyadi-iio or the native libiio runtime could not be loaded. "
+                "Install the Analog Devices libiio/IIO runtime before transmitting."
+            ) from ADI_IMPORT_ERROR
 
         self.sdr = adi.Pluto(uri=self.config.uri)
         self.sdr.sample_rate = int(self.config.sample_rate_hz)
