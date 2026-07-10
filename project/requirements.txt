@@ -1,7 +1,0 @@
-numpy>=1.26
-scipy>=1.11
-matplotlib>=3.8
-pyadi-iio>=0.0.17
-PyQt6>=6.6
-pyqtgraph>=0.13
-pandas>=2.1
