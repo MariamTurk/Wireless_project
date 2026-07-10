@@ -8,8 +8,8 @@ Edit the two Pluto URIs and (optionally) the calibration offset for your setup.
 # "ip:192.168.2.1". If you run BOTH units at once you must give the second one
 # a different address (e.g. reconfigure it to 192.168.3.1) or use its USB uri.
 #   List attached contexts with:   iio_info -s
-SENSE_URI     = "ip:192.168.2.1"   # unit used for RX / sensing (Component 1)
-INTERFERE_URI = "ip:192.168.3.1"   # unit used for TX / interference (Component 2)
+SENSE_URI     = "usb:1.2.5"   # the LISTENER (RX antenna)
+INTERFERE_URI = "usb:1.3.5"   # the TRANSMITTER (TX antenna)
 
 # --- RX front-end defaults -------------------------------------------------
 DEFAULT_FS        = 20e6     # sample rate == instantaneous span (Hz).

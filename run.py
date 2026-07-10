@@ -16,6 +16,7 @@ Menu:
 """
 import os
 import sys
+import time
 import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -109,7 +110,6 @@ def measure():
 PRESETS = {
     "full 20 MHz noise":    ("noise", 20e6, "jam_full20"),
     "half 10 MHz noise":    ("noise", 10e6, "jam_half10"),
-    "quarter 5 MHz noise":  ("noise", 5e6,  "jam_quarter5"),
     "single CW tone":       ("tone",  None, "jam_tone"),
 }
 
@@ -154,26 +154,58 @@ def interfere_custom():
     _tx_common(center, wtype, bw, gain, secs, "jam_custom")
 
 
-# ----------------------------- concurrent --------------------------------- #
-def parallel():
-    print("\nSense one channel while the OTHER Pluto interferes -> one figure.")
-    center = ask_center("10")
+# -------------------- concurrent: interfere WHILE measuring --------------- #
+def concurrent_measure():
+    print("\n" + "=" * 60)
+    print(" Transmit interference AND measure the Wi-Fi at the same time.")
+    print(" SAFETY: indoors, your OWN Wi-Fi, low power, short bursts only.")
+    print("=" * 60)
+    if ask("type 'yes' to confirm", "no").lower() != "yes":
+        print("cancelled."); return
+
+    # pick the interference
     names = list(PRESETS.keys()) + ["custom bandwidth"]
-    idx = pick("\nWhich interference for the concurrent demo?", names)
+    idx = pick("\nWhich interference?", names)
     if idx < len(PRESETS):
-        wtype, bw, _ = PRESETS[names[idx]]
+        wtype, bw, meas = PRESETS[names[idx]]
     else:
         wtype = ["noise", "tone"][pick("waveform:",
                  ["band-limited noise", "single CW tone"])]
         bw = float(ask("bandwidth MHz", "20")) * 1e6 if wtype == "noise" else None
+        meas = "jam_custom"
+    center = ask_center("10")
     gain = ask("TX gain dB", "-20")
-    dur = ask("total seconds", "20")
-    cmd = [PY, "run_parallel.py", "--center", int(center), "--type", wtype,
-           "--gain", gain, "--duration", dur]
+
+    # measurement details (needs the 2nd laptop running: iperf3 -s)
+    print("\nOn a SECOND laptop on the same Wi-Fi, first run:   iperf3 -s")
+    host = ask("that laptop's IP (iperf3 server)")
+    if not host:
+        print("need the server IP - going back."); return
+    ping_host = ask("router/AP IP to ping", host)
+    label = ask("label for this run", meas)
+    secs = ask("measurement seconds", "30")
+    reps = ask("how many times to repeat (averaged)", "1")
+
+    # transmit long enough to cover the whole measurement
+    tx_secs = int(secs) * int(reps) + 140
+    tx_cmd = [PY, "interferer.py", "--center", int(center), "--type", wtype,
+              "--gain", gain, "--seconds", tx_secs]
     if wtype == "noise" and bw:
-        cmd += ["--bw", int(bw)]
-    run(cmd)
-    print("\nDone -> parallel_impact.png")
+        tx_cmd += ["--bw", int(bw)]
+
+    print("\n>>> starting interference in the background...")
+    proc = subprocess.Popen([str(c) for c in tx_cmd], cwd=HERE)
+    time.sleep(2)                       # let the transmitter ramp up
+    print(">>> now measuring the Wi-Fi WHILE interference is active...\n")
+    run([PY, "link_metrics.py", "--host", host, "--ping-host", ping_host,
+         "--label", label, "--seconds", secs, "--repeat", reps])
+
+    proc.terminate()                    # stop transmitting
+    try:
+        proc.wait(timeout=5)
+    except Exception:
+        proc.kill()
+    print(f"\nDone -> metrics_{label}.json  (measured while interfering)")
 
 
 # ----------------------------- compare ------------------------------------ #
@@ -190,7 +222,7 @@ MENU = [
     ("Measure Wi-Fi performance", measure),
     ("Transmit PREDEFINED interference", interfere_predefined),
     ("Transmit CUSTOM interference", interfere_custom),
-    ("Concurrent demo (sense + interfere)", parallel),
+    ("Interfere + measure Wi-Fi together (concurrent)", concurrent_measure),
     ("Compare all measurements", compare),
 ]
 
